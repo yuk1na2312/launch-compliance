@@ -8,7 +8,7 @@
     {
       "name": "launch-compliance",
       "source": "./plugins/launch-compliance",
-      "description": "Scan a repo, detect what it actually collects and which third parties it talks to, and get a prioritized launch-compliance report with fixes."
+      "description": "Find the policies your web or mobile app needs, prioritize fixes and draft pages from verified code and business facts."
     }
   ]
 }

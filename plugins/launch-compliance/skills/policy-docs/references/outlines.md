@@ -20,6 +20,14 @@ Use these as section checklists, not boilerplate. Every section must be filled f
 14. Contact
 15. Last updated
 
+## Account deletion instructions
+
+1. Identify the app or listed developer. Give the actual steps to start a request, verify identity, and receive confirmation.
+2. State which records are deleted, what remains, why and for how long. Explain billing and subscription management separately.
+3. For [Google Play](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en) where applicable, make the external request path usable after uninstall. A page with no working contact, form or deletion link cannot take requests.
+4. For [Apple](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion), verify that account holders can initiate deletion inside the app when required. A support email alone is generally insufficient.
+5. If the flow is missing or unverified, flag the implementation gap and leave the draft unpublished.
+
 ## Terms of service
 
 1. Agreement and eligibility - acceptance, minimum age

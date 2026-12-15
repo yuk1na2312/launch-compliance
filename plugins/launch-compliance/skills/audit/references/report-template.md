@@ -5,11 +5,41 @@ Write the report to `.launch-compliance/REPORT.md` with this structure. Keep fin
 ```markdown
 # LaunchCompliance report — <project name>
 
-_Generated <YYYY-MM-DD> · LaunchCompliance v0.1.0 · This is an automated developer checklist, not legal advice._
+_Generated <YYYY-MM-DD> · LaunchCompliance · This is an automated developer checklist, not legal advice._
 
 ## Summary
 
 <One sentence: what the app is and what personal data it handles, from code.>
+
+**Release target and audience** — <confirmed channels, markets, ages and unknowns>
+
+**Before publishing** — <verified blockers by ID and target, or "No confirmed blockers in the areas reviewed". Mention outstanding checks separately.>
+
+| Do first (up to three) | Why it matters | Who acts | How to verify |
+|---|---|---|---|
+| <ID and action in everyday language> | <consequence> | <code change or publisher task> | <observable result> |
+
+## Policies and publishing
+
+| Page, link or console field | Why it matters here | Status and evidence | Next step |
+|---|---|---|---|
+| <name and target> | <app feature and relevant rule or recommendation> | <route, URL or unknown> | <fix, draft or confirm> |
+
+<For store releases, compare each applicable label or form answer to the data inventory. Note differences between stores and mark unverified answers.>
+
+## Changes since the saved scan
+
+| Change | Code and disclosure evidence | Correction or follow-up |
+|---|---|---|
+
+## Live website
+
+<Signed-out URL, time, observation window, broken destinations and links needing manual review.>
+
+| Before or after which action | Tracker candidates and storage counts | Verified result or limits |
+|---|---|---|
+
+## Findings by severity
 
 | Severity | Fail | Partial | Needs input |
 |---|---|---|---|
@@ -17,10 +47,6 @@ _Generated <YYYY-MM-DD> · LaunchCompliance v0.1.0 · This is an automated devel
 | High | n | n | n |
 | Medium | n | n | n |
 | Low | n | n | n |
-
-**Launch blockers:** <list Critical IDs, or "None found">
-
-**Assumed audience:** <markets / age> (<"from user" or "assumed: global incl. EU">)
 
 ## Data inventory
 
@@ -59,18 +85,16 @@ _Generated <YYYY-MM-DD> · LaunchCompliance v0.1.0 · This is an automated devel
 - SEC-04 · Uploaded files — no file uploads found
 
 ## Needs your input
-1. Where will your users be? (EU/UK, US, Vietnam, other)
-2. Could anyone under 13 (or under 16 in the EU) use the app?
-3. Legal business name, address, and contact email to show on the site
-4. Are the testimonials on the homepage from real customers with permission?
-5. Your refund terms
+<Only unanswered questions that change the result. Explain what each answer resolves.>
 
 ## Next steps
-Reply with check IDs to fix (e.g. `SEC-01 SEC-02 PRV-03`) or "all critical".
+<Offer one concrete next action in the user's language.>
 ```
 
 Rules:
+- Omit unrequested or irrelevant sections. When no baseline exists, say that comparison is unavailable. Include live results only for pages actually tested.
+- Replace all examples with verified facts. Keep only relevant pages and console fields. Link official sources beside applicable requirements and state when checked.
 - Order findings by severity, then ID.
-- Every Fail/Partial has evidence with a path (and line where possible).
+- Cite a path and line, a verified missing route, a sanitized browser observation or a specific publisher confirmation for each Fail or Partial.
 - Mask secrets: variable name plus first 4 characters at most.
 - Don't include checks you dropped as false positives.

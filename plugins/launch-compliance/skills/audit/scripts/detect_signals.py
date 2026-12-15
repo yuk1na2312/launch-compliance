@@ -15,11 +15,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 from collections import defaultdict
+from pathlib import Path
 
 # --------------------------------------------------------------------------
 # Walk configuration
@@ -70,6 +73,11 @@ VENDORS = [
     ("Spring Security", "auth", r"(org\.springframework\.boot:spring-boot-starter-security|spring-boot-starter-security|spring-security-.*)", None),
     ("Firebase Auth", "auth", r"(@react-native-firebase/auth|firebase_auth)", r"getAuth\(|signInWith(Email|Popup|Redirect)"),
     ("Supabase Auth", "auth", None, r"supabase\.auth\.(signUp|signIn|signInWith)"),
+    ("Google OAuth", "google_oauth",
+     r"(@react-oauth/google|@react-native-google-signin/google-signin|google_sign_in|com\.google\.android\.gms:play-services-auth)",
+     r"accounts\.google\.com/(?:gsi/client|o/oauth2)|google\.accounts\.(?:id|oauth2)\.|next-auth/providers/google\b|"
+     r"\b(?:GoogleAuthProvider|GoogleProvider|GoogleSignIn|GIDSignIn|OAuthProvider\.google)\b|"
+     r"""\b(?:provider\s*:|signIn\s*\()\s*["']google["']"""),
     # database / backend-as-a-service
     ("Supabase", "supabase", r"(@supabase/.*|supabase|supabase_flutter)", r"\.supabase\.co"),
     ("Firebase", "firebase", r"(firebase|firebase-admin|@firebase/.*|firebase_core|com\.google\.firebase:.*)", r"firebaseio\.com|firebaseapp\.com"),
@@ -258,6 +266,9 @@ CHECKS = [
     ("A11Y-02", "accessibility", "Color contrast (WCAG AA)", UI, "medium", None),
     ("A11Y-03", "accessibility", "Keyboard navigation, visible focus and page language", ["outline_removed", "clickable_div", "positive_tabindex", "html_lang_missing", "ui"], "medium", None),
     ("A11Y-04", "accessibility", "Form fields have labels", ["inputs_without_label", "forms"], "medium", None),
+    ("PUB-01", "publishing", "Google OAuth homepage and policy links", ["google_oauth"], "high", None),
+    ("PUB-02", "publishing", "Apple App Store privacy disclosures", ["ios_app", "mobile_framework"], "high", None),
+    ("PUB-03", "publishing", "Google Play privacy policy and Data safety", ["android_app", "mobile_framework"], "high", None),
 ]
 
 # Signals strong enough to upgrade severity one step, per check.
@@ -273,7 +284,7 @@ ESCALATE = {
 SEV_ORDER = ["low", "medium", "high", "critical"]
 
 # Checks that the script cannot judge from code alone.
-NEEDS_INPUT = {"PRV-07", "LEG-03", "LEG-05", "CON-03"}
+NEEDS_INPUT = {"PRV-07", "LEG-03", "LEG-05", "CON-03", "PUB-01", "PUB-02", "PUB-03"}
 
 
 # --------------------------------------------------------------------------
@@ -372,21 +383,97 @@ def walk(root):
     return out
 
 
+# Track names and content hashes, never field values or line numbers. A changed
+# policy still needs review, even if it changed at the same time as the app.
+POLICY_SIGNALS = {
+    "user_accounts", "collects_email", "file_upload", "location_access",
+    "kids_audience", "newsletter", "ugc", "deletion_flow", "export_flow",
+    "retention_logic", "unsubscribe", "cancel_subscription", "subscriptions",
+    "cookies", "replay_masking",
+}
+POLICY_TYPES = {"privacy", "cookie", "terms", "refund", "subprocessors"}
+
+
+def affected_pages(kind):
+    pages = ["privacy"]
+    if kind in {"ads", "analytics", "session_replay", "support_widget", "cookies",
+                "consent_manager", "replay_masking"}:
+        pages.append("cookie")
+    if kind in {"payments", "subscriptions", "cancel_subscription"}:
+        pages.extend(["terms", "refund"])
+    if kind in {"ugc", "ai", "auth", "google_oauth", "user_accounts", "kids_audience"}:
+        pages.append("terms")
+    return pages
+
+
+def policy_drift(root, facts, documents, save):
+    path = Path(root) / ".launch-compliance" / "policy-baseline.json"
+    current = {"schema": 1, "facts": facts, "documents": documents}
+    result = {"status": "no-baseline", "changes": [], "documents": {}, "saved": False}
+    if path.exists():
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+            if (not isinstance(old, dict) or old.get("schema") != 1
+                    or not isinstance(old.get("facts"), dict)
+                    or not all(isinstance(v, str) for v in old["facts"].values())
+                    or not isinstance(old.get("documents"), dict)):
+                raise ValueError
+        except (ValueError, OSError):
+            if save:
+                sys.exit("Cannot read policy-baseline.json. Restore a valid snapshot or move it aside before saving a new one.")
+            result["status"] = "invalid-baseline"
+            return result
+        for page in sorted(POLICY_TYPES):
+            before, after = old["documents"].get(page), documents.get(page)
+            if before != after:
+                state = "added" if not before else "removed" if not after else "edited"
+            else:
+                state = "unchanged" if after else "not-found"
+            result["documents"][page] = state
+        for name in sorted(set(old["facts"]) ^ set(facts)):
+            kind = facts.get(name) or old["facts"].get(name)
+            pages = affected_pages(kind)
+            if name.startswith("vendor:") and result["documents"]["subprocessors"] != "not-found":
+                pages.append("subprocessors")
+            result["changes"].append({
+                "change": "added" if name in facts else "removed", "fact": name,
+                "review": {p: result["documents"][p] for p in pages},
+            })
+        result["status"] = "review" if result["changes"] or old["documents"] != documents else "unchanged"
+    if save:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Keep the last reviewed snapshot intact if writing is interrupted.
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+            pending = Path(tmp.name)
+        try:
+            pending.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
+        result["saved"] = True
+    return result
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("repo", help="Path to the repository to scan")
     ap.add_argument("--out", help="Write JSON here (default: stdout)")
     ap.add_argument("--md", action="store_true", help="Also print a short markdown summary to stderr")
+    ap.add_argument("--save-baseline", action="store_true", help="Save or replace the policy snapshot after comparison")
     args = ap.parse_args()
 
     root = os.path.abspath(args.repo)
     if not os.path.isdir(root):
         sys.exit(f"Not a directory: {root}")
+    if args.out and Path(args.out).resolve() == (Path(root) / ".launch-compliance" / "policy-baseline.json").resolve():
+        ap.error("Use --save-baseline to write the policy baseline, not --out.")
 
     all_files = walk(root)
     signals = defaultdict(list)          # name -> [evidence strings]
     third_parties = {}                   # vendor -> {kind, evidence}
     legal_pages = defaultdict(list)
+    facts = {}
+    documents = defaultdict(dict)
     stack = []
 
     def ev(sig, where):
@@ -400,12 +487,16 @@ def main():
         hits = [d for d in deps if rx.match(d)]
         if hits:
             stack.append(fw)
+            if fw in ("React Native", "Expo", "Flutter"):
+                ev("mobile_framework", f"{deps[hits[0]]}: dependency `{hits[0]}`")
     for vendor, kind, dep_pat, _ in VENDORS:
         if not dep_pat:
             continue
         rx = re.compile(dep_pat + r"$")
         for d, src in deps.items():
             if rx.match(d):
+                if kind not in {"international", "database"}:
+                    facts["vendor:" + vendor] = kind
                 third_parties.setdefault(vendor, {"kind": kind, "evidence": []})
                 e = f"{src}: dependency `{d}`"
                 if e not in third_parties[vendor]["evidence"]:
@@ -434,17 +525,33 @@ def main():
         base = os.path.basename(path)
         r = rel(path, root)
         is_env = base.startswith(".env")
+        if base == "project.pbxproj":
+            project = read_text(path)
+            if project is not None:
+                scanned += 1
+                if "com.apple.product-type.application" in project and "iphoneos" in project.lower():
+                    ev("ios_app", r)
+            continue
         if ext not in TEXT_EXT and not is_env and base not in ("Dockerfile",):
             continue
-        # legal pages by path
+        # Keep policy text out of the behavior snapshot. A policy can describe
+        # historical vendors and features no longer present in the app.
+        policy_keys = []
         if PAGE_DIR_HINT.search(r) or ext in (".md", ".mdx", ".html"):
             for key, rx in LEGAL_PAGE_PATTERNS.items():
                 if rx.search(r) and not re.search(r"node_modules|test|spec|\.json$", r, I):
+                    if key in POLICY_TYPES and ext in UI_EXT | {".md", ".mdx", ".js", ".htm"} and "/api/" not in "/" + r:
+                        policy_keys.append(key)
                     if len(legal_pages[key]) < MAX_EVIDENCE:
                         legal_pages[key].append(r)
         text = read_text(path)
         if text is None:
             continue
+        for key in policy_keys:
+            documents[key][r] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        track = not policy_keys and not is_env and ext not in {".md", ".txt"}
+        if base == "AndroidManifest.xml" and re.search(r"<application\b", text):
+            ev("android_app", r)
         scanned += 1
         if base in ("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Cargo.lock"):
             continue
@@ -463,8 +570,15 @@ def main():
                     continue  # local env files that are gitignored are fine
                 if rx.search(line):
                     ev(sig, f"{r}:{ln}")
+                    if track and sig in POLICY_SIGNALS:
+                        facts["signal:" + sig] = sig
+                    if track and sig == "pii_fields":
+                        for field in rx.finditer(line):
+                            facts["field:" + field.group().lower().replace("_", "")] = sig
             for vendor, kind, rx in vendor_code:
                 if rx.search(line):
+                    if track and kind not in {"international", "database"}:
+                        facts["vendor:" + vendor] = kind
                     third_parties.setdefault(vendor, {"kind": kind, "evidence": []})
                     e = f"{r}:{ln}"
                     if len(third_parties[vendor]["evidence"]) < MAX_EVIDENCE and e not in third_parties[vendor]["evidence"]:
@@ -492,6 +606,8 @@ def main():
             sql_rls += len(re.findall(r"enable row level security", text, I))
 
     # ---- derived signals -------------------------------------------------
+    for evidence in signals.get("google_oauth", []):
+        ev("auth", evidence)
     if third_parties:
         for v, info in sorted(third_parties.items()):
             if info["kind"] not in ("consent_manager", "international", "database"):
@@ -564,7 +680,8 @@ def main():
 
     report = {
         "tool": "launch-compliance/detect_signals.py",
-        "version": "0.1.0",
+        "version": "0.3.0",
+        "policy_drift": policy_drift(root, facts, documents, args.save_baseline),
         "repo": root,
         "files_scanned": scanned,
         "ui_files": ui_files,
@@ -591,6 +708,14 @@ def main():
         lines = [f"Stack: {', '.join(stack) or 'unknown'} | files scanned: {scanned}",
                  f"Third parties: {', '.join(third_parties) or 'none detected'}",
                  f"Applicable checks: {len(applicable)} / {len(results)}", ""]
+        drift = report["policy_drift"]
+        lines.append("Policy drift: " + drift["status"] + (" (snapshot saved)" if drift["saved"] else ""))
+        for change in drift["changes"]:
+            review = ", ".join(f"{k} {v}" for k, v in change["review"].items())
+            lines.append(f"- {change['change']} {change['fact']} — review {review}")
+        for page, state in drift["documents"].items():
+            if state not in {"unchanged", "not-found"}:
+                lines.append(f"- {page} policy {state}")
         for c in applicable:
             lines.append(f"- [{(c['severity'] or '-').upper():8}] {c['id']:8} {c['status']:15} {c['title']}")
         print("\n".join(lines), file=sys.stderr)

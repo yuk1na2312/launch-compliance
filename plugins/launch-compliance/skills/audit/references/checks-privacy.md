@@ -6,13 +6,13 @@ Each check: **Why**, **Verify**, **Pass when**, **Fix**. Severity is the default
 
 ## PRV-01 Privacy policy — Critical
 
-**Why.** Nearly every privacy law (GDPR, UK GDPR, CCPA/CPRA, Vietnam's personal data protection law, CalOPPA) requires a clear notice when you collect personal data. App stores and payment providers also require a link. Collecting emails through auth is enough to need one.
+**Why.** People need to know what happens to their data, including emails collected at signup. Check applicable notice rules for the actual markets and the independent publication requirements in `checks-publishing.md`.
 
 **Verify.**
 - Find the page: routes/files named `privacy`, footer links, links in signup forms, or an external URL (Termly, iubenda, Notion).
 - If it exists, read it and compare with what the code actually does: data fields stored (schema/migrations/models), third parties from `signals.json`, cookies set, AI providers, analytics, payment processor, where data is hosted.
 
-**Pass when** a policy is linked from every page (footer) and every data-collection point, and it covers: who you are and how to contact you; what data you collect (matching the schema); why (purposes) and, for EU users, the legal basis; who receives it (every third party found in code); international transfers; retention; user rights and how to exercise them; children; cookies; last-updated date.
+**Pass when** the policy is easy to reach on the relevant surface (web footer and collection points or in-app privacy link). Check the operator, contact, actual data and recipients, purposes, applicable legal bases, transfers, retention, rights and how to exercise them, children, cookies and revision date. Flag unresolved draft placeholders.
 
 **Fix.** Generate a draft with the `policy-docs` skill from the verified data inventory. Add a `/privacy` route in the project's routing style and link it from the footer, signup, and any email-capture form.
 
@@ -32,16 +32,16 @@ Each check: **Why**, **Verify**, **Pass when**, **Fix**. Severity is the default
 
 ## PRV-03 Consent banner that actually blocks — High (Critical with ads or session replay)
 
-**Why.** In the EU/UK, non-essential cookies and trackers may only load after opt-in consent. A banner that shows while GA or Meta Pixel already fired does not comply. Regulators fine for exactly this.
+**Why.** A banner cannot prevent tracking that already happened. Check the applicable device storage and access rules. Some limited statistical uses can qualify for exceptions under specific conditions, including in the [UK](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/) and [France](https://www.cnil.fr/fr/node/677).
 
 **Verify.**
 - Find where each analytics/ads/replay script is loaded (`<Script>`, `layout`, `_app`, `index.html`, GTM container, SDK `init` calls).
 - Check whether loading is conditional on a stored consent value. Check that "Reject" is as easy as "Accept" (same layer, same prominence) and consent can be withdrawn later (a footer "Cookie settings" link).
-- Cookieless analytics (Plausible, Umami, Vercel Analytics in default mode) usually don't need consent under the ePrivacy cookie rule; note it rather than failing.
+- Check device access, identifiers, purposes, opt-out and actual configuration even for products marketed as cookieless. Verify the conditions of any claimed exception. If possible, compare network requests and storage on first visit, after rejection, after acceptance and after withdrawal.
 
-**Pass when** no non-essential script, pixel, or SDK initializes before opt-in; reject is one click; preferences can be changed later; consent choice is stored with a timestamp.
+**Pass when** tracking that requires consent waits for opt-in, rejection is easy and withdrawal stops future tracking. Record the basis for exceptions or mark uncertain applicability Needs input.
 
-**Fix.** Either add a lightweight consent component (prefer an existing open-source library that fits the stack, such as vanilla-cookieconsent) or write a small one. Then gate every non-essential `init`/script on consent. For GA4/GTM, set Google Consent Mode defaults to `denied` before the tag loads and update on choice. Add a "Cookie settings" footer link.
+**Fix.** Gate the relevant scripts and SDK initialization on consent and provide a way to change choices. For Google tags, [basic consent mode](https://developers.google.com/tag-platform/security/concepts/consent-mode) can block loading until opt-in. Advanced mode with denied defaults can still send requests.
 
 ---
 
@@ -95,13 +95,13 @@ Each check: **Why**, **Verify**, **Pass when**, **Fix**. Severity is the default
 
 ## PRV-08 Account and data deletion — High
 
-**Why.** GDPR right to erasure, CCPA right to delete, and both Apple App Store and Google Play require an account deletion path for apps that let users create accounts.
+**Why.** Users may have deletion rights under applicable laws. Stores also set specific requirements for apps that offer account creation. See PUB-02 and PUB-03 in `checks-publishing.md`.
 
-**Verify.** Look for a delete-account UI and the backend handler. Check that it deletes or anonymizes rows in every table keyed to the user, removes files in storage, deletes the auth user (e.g. `auth.admin.deleteUser`), and cancels subscriptions with the payment provider. Check third parties too (analytics person profiles, email lists).
+**Verify.** Distinguish login from account creation. Trace a request from the UI through the handler or documented manual process to auth, tables, files and third parties. Check what is retained, why and for how long. Verify billing separately. A button or policy promise alone cannot establish deletion.
 
-**Pass when** a signed-in user can delete their account from settings (or request it via a documented email), and deletion reaches all stores, with a confirmation step.
+**Pass when** the request path meets the applicable channel requirements, deletion covers the account and associated data with any justified retention explained, and the user gets confirmation. Temporary deactivation is insufficient.
 
-**Fix.** Add a "Delete account" section in settings with confirmation; implement a server-side handler using cascading deletes or explicit per-table deletes; cancel the subscription; remove the contact from the email provider; document the process in the privacy policy.
+**Fix.** Propose a verified request flow, explain consequences and show how to manage subscriptions. Document only the implemented process. Ask the user first before deciding retention, deleting records or changing billing.
 
 ---
 
@@ -143,7 +143,7 @@ Each check: **Why**, **Verify**, **Pass when**, **Fix**. Severity is the default
 
 ## PRV-12 AI provider disclosure — High
 
-**Why.** Sending user content to an AI API is sharing personal data with a third party. Users must be told, and you should know the provider's retention and training terms for API data.
+**Why.** AI requests can send personal data off-device. Confirm the payload, provider and account settings. Check PUB-02 for explicit permission before sending personal data to third-party AI in an App Store app.
 
 **Verify.** Read each AI call: what user data goes into prompts (names, emails, uploaded documents, chat history)? Is the provider named in the privacy policy? Is there any notice in the UI where users submit content?
 
@@ -155,7 +155,7 @@ Each check: **Why**, **Verify**, **Pass when**, **Fix**. Severity is the default
 
 ## PRV-13 Session replay masking — High
 
-**Why.** Session replay tools (Hotjar, Clarity, LogRocket, FullStory, PostHog recordings, Datadog RUM replay) can record everything typed, including passwords, card details, and health data, and they always need consent in the EU.
+**Why.** Session replay can record passwords, card details and health data. Check the actual recording settings and applicable consent rules under PRV-03.
 
 **Verify.** Check initialization options for input/text masking and per-element suppression on sensitive screens (checkout, settings, any medical or financial form).
 

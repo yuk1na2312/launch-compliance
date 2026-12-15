@@ -1,8 +1,8 @@
 {
   "name": "launch-compliance",
   "displayName": "LaunchCompliance",
-  "version": "0.1.0",
-  "description": "Repo-aware launch compliance audit: privacy, data protection, legal pages, consumer protection and accessibility. Detects signals in your code, prioritizes what you actually need, and helps fix it.",
+  "version": "0.3.0",
+  "description": "Check what to fix before publishing a web or mobile app. Trace data flows, draft policies and review Google sign-in, App Store and Google Play privacy requirements.",
   "author": {
     "name": "yuk1na2312"
   },

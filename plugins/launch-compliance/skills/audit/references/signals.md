@@ -4,13 +4,16 @@ Use this when `scripts/detect_signals.py` can't run. Each signal decides which c
 
 | Signal | Look for | Turns on |
 |---|---|---|
+| google_oauth | Google sign-in SDK, Google Identity Services, OAuth provider set to Google, Google auth endpoint | PUB-01 and auth checks |
+| mobile_framework | Expo, React Native, Flutter | PUB-02 and PUB-03 pending target confirmation |
+| ios_app / android_app | Xcode iPhone app target / AndroidManifest.xml with application element | PUB-02 / PUB-03 respectively |
 | auth / user_accounts | next-auth, @clerk/*, auth0, lucia, better-auth, passport, spring-boot-starter-security, Supabase/Firebase auth calls, `users`/`profiles` tables, signup routes | PRV-01, PRV-05, PRV-08, PRV-09, SEC-03, LEG-01 |
 | collects_email / pii_fields | email inputs and columns; DOB, phone, address, gender, national ID fields | PRV-01, PRV-04, PRV-05, PRV-07 |
 | payments | stripe, paypal, lemonsqueezy, paddle, razorpay, revenuecat, VNPay, MoMo | PRV-01, LEG-01, LEG-02, LEG-03, CON-02 |
 | subscriptions | `mode: "subscription"`, recurring prices, billing cycles | LEG-04, CON-01 |
 | email | resend, sendgrid, nodemailer, postmark, mailgun, SES, spring-boot-starter-mail, mailchimp | CON-05 |
 | analytics | GA/gtag/GTM, PostHog, Mixpanel, Amplitude, Segment, Firebase Analytics | PRV-02, PRV-03, PRV-06 |
-| analytics_cookieless | Plausible, Umami | PRV-06 only (consent usually not needed) |
+| analytics_cookieless | Plausible, Umami | PRV-06, verify actual storage and tracking before deciding on PRV-03 |
 | session_replay | Hotjar, Clarity, LogRocket, FullStory, Datadog RUM replay, PostHog recordings | PRV-03 (Critical), PRV-13 |
 | ads | Meta Pixel `fbq`, TikTok pixel, Google Ads, AdSense, LinkedIn Insight | PRV-03 (Critical), PRV-02 |
 | ai | openai, @anthropic-ai/sdk, @google/genai, Vercel AI SDK `ai`, langchain, spring-ai | PRV-12, PRV-06 |

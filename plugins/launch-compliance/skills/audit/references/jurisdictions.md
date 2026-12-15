@@ -2,12 +2,12 @@
 
 A short orientation, not legal advice. Laws change; when a finding depends on a specific rule, tell the user to confirm the current requirement with the official source or a lawyer. Use these notes to adjust severity and to word "Why" lines, not to quote law.
 
-Default when the user doesn't say: assume a global audience that includes the EU, which is usually the strictest common baseline.
+If the market is unknown, keep market-specific findings conditional and ask where the app will be offered.
 
 ## EU / EEA and UK (GDPR, UK GDPR, ePrivacy)
 
 - Needs a legal basis for each processing purpose; consent must be opt-in, specific, and as easy to withdraw as to give.
-- Non-essential cookies/trackers need prior consent (PRV-03 is Critical with ads or session replay).
+- Check consent requirements for device storage and access by purpose and country. Limited analytics exceptions differ, as described in PRV-03.
 - Data subject rights: access, rectification, erasure, portability, objection; respond within one month.
 - International transfers (e.g. US-hosted vendors) must be disclosed and covered by a transfer mechanism; most major vendors offer one in their DPA.
 - Age of digital consent 13–16 depending on the member state.

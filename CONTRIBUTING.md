@@ -21,7 +21,7 @@ Add a tuple to `VENDORS`: display name, kind (an existing signal such as `analyt
 python3 plugins/launch-compliance/skills/audit/scripts/detect_signals.py examples/vibe-app --md > /dev/null
 ```
 
-6. Update the table in `README.md`.
+6. Update the relevant skill instructions and any user-facing examples.
 
 ## Writing guidance
 
@@ -31,7 +31,10 @@ python3 plugins/launch-compliance/skills/audit/scripts/detect_signals.py example
 
 ## Validating the plugin
 
+Run the scanner regression tests and validate both manifests from the repository root. For the browser tests, install Playwright and Chromium as shown in the README. These tests run a local HTTP fixture and intercept tracker requests. The repo scanner must continue working without Playwright.
+
 ```bash
+python -m unittest discover -s tests -v
 claude plugin validate .
 claude plugin validate ./plugins/launch-compliance
 ```

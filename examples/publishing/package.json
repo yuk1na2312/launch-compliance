@@ -1,0 +1,8 @@
+{
+  "name": "publishing-fixture",
+  "private": true,
+  "dependencies": {
+    "expo": "^54.0.0",
+    "@react-native-google-signin/google-signin": "^16.0.0"
+  }
+}

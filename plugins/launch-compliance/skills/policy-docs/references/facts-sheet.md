@@ -1,6 +1,6 @@
 # Facts sheet
 
-Fill this from verified code evidence before drafting. Keep the evidence column; it lets the user re-check the policy when code changes. Save the filled sheet as `.launch-compliance/facts.md`.
+Save the verified sheet as `.launch-compliance/facts.md`. Replace sample rows with evidence for this app. Label owner confirmations and unknowns separately.
 
 ## Operator (from user)
 - Legal name:
@@ -10,6 +10,10 @@ Fill this from verified code evidence before drafting. Keep the evidence column;
 - Target markets:
 - Minimum user age:
 - Effective date:
+
+## Publishing (when applicable)
+| Channel | Listing or app name | Public policy URL | In-app or homepage link | Console status and evidence |
+|---|---|---|---|---|
 
 ## Data we collect
 
@@ -39,6 +43,7 @@ Fill this from verified code evidence before drafting. Keep the evidence column;
 
 ## User rights mechanisms in code
 - Delete account:
+- External deletion request URL or other verified process, completion time, billing impact and retained records:
 - Export data:
 - Unsubscribe:
 - Cookie settings:
